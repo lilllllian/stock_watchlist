@@ -37,11 +37,11 @@ def save_prices(symbol, history):
     connection = sqlite3.connect(DATABASE)
     cursor = connection.cursor()
     
-    for date, closing_price in history:
+    for day, closing_price in history:
         cursor.execute("""
             INSERT OR REPLACE INTO stock_prices (symbol, date, close_price)
             VALUES (?, ?, ?)
-        """, (symbol, date, closing_price))
+        """, (symbol, day, closing_price))
         
     connection.commit()
     connection.close()
