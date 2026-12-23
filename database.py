@@ -21,7 +21,7 @@ def create_tables():
         )
     """)
     
-    # Create a table to store the last fatched date for each stock symbol
+    # Create a table to store the last fetched date for each stock symbol
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS last_fetched(
             symbol TEXT PRIMARY KEY,
@@ -91,19 +91,23 @@ def get_last_fetched(symbol):
         return None
     return row[0]
 
+def get_prices(symbol):
+    if get_last_fetched(symbol) == str(date.today()):
+        return get_saved_prices(symbol)
+    else:
+        print("Fetching from API...")
+        history = get_price_history(symbol)
+        save_prices(symbol, history)
+        record_fetch(symbol)
+        return get_saved_prices(symbol)
+
 if __name__ == "__main__":
     create_tables()
     symbol = input("Enter the stock symbol: ").strip().upper()
     try:
-        history = get_price_history(symbol)
-        save_prices(symbol, history)
-        print(f"Saved {len(history)} price records for {symbol}.")
-        saved_prices = get_saved_prices(symbol)
-        print(f"Retrieved {len(saved_prices)} saved price records for {symbol}.")
-        record_fetch(symbol)
-        print(f"Last fetched date for {symbol}: {get_last_fetched(symbol)}")
-        
-        # If the symbol has never been saved, get_last_fetched will return None
-        print(f"NOTSAVED (never saved) last fetched on: {get_last_fetched('NOTSAVED')}")
+        prices = get_prices(symbol)
+        print(f"First Call: {len(prices)} prices.")
+        prices = get_prices(symbol)
+        print(f"Second Call: {len(prices)} prices.")
     except InvalidSymbolError:
         print(f"No stock data found for {symbol}")
