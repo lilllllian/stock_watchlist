@@ -26,6 +26,7 @@ def get_price_history(s_symbol):
     data = response.json()
 
     # check if the response contains an error message
+    
     if data.get("status") == "error":
         raise InvalidSymbolError(f"Invalid stock symbol: {s_symbol}")
     
@@ -49,4 +50,4 @@ if __name__ == "__main__":
         else:
             print(prices)
     except InvalidSymbolError:
-        print(f"No stock data found for {stock_symbol}")
+        print(f"Invalid stock symbol: {stock_symbol}")
