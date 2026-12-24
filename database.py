@@ -5,12 +5,12 @@ from datetime import date
 DATABASE = "stocks.db"
 
 def create_tables():
-    # 1. Connect to the database (or create it if it doesn't exist)
+    # Connect to the database (or create it if it doesn't exist)
     connection = sqlite3.connect(DATABASE)
-    # 2. Create a cursor object to execute SQL commands
+    # Create a cursor object to execute SQL commands
     cursor = connection.cursor()
 
-    # 3. Send a SQL command, written as a normal Python string
+    # Send a SQL command, written as a normal Python string
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS stock_prices (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,7 +29,14 @@ def create_tables():
         )
     """)
     
-    # 4. Commit the changes and close the connection
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS watchlist(
+            symbol TEXT PRIMARY KEY,
+            added_on TEXT NOT NULL
+        )
+    """)
+    
+    # Commit the changes and close the connection
     connection.commit()
     connection.close()
     
@@ -100,14 +107,58 @@ def get_prices(symbol):
         save_prices(symbol, history)
         record_fetch(symbol)
         return get_saved_prices(symbol)
+    
+def add_to_watchlist(symbol):
+    get_prices(symbol)
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+    
+    cursor.execute("""
+        INSERT OR IGNORE INTO watchlist(symbol, added_on)
+        VALUES(?, ?)
+    """, (symbol, str(date.today())))
+    
+    connection.commit()
+    connection.close()
+    
+def get_watchlist():
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+        
+    cursor.execute("""
+        SELECT symbol FROM watchlist 
+        ORDER BY symbol
+    """)
+    
+    rows = cursor.fetchall()
+    connection.close()
+    
+    return [item[0] for item in rows]
+    
+def remove_from_watch_list(symbol):
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+        
+    cursor.execute("""
+        DELETE FROM watchlist 
+        WHERE symbol = ?
+     """, (symbol,))
+        
+    connection.commit()
+    connection.close()
 
 if __name__ == "__main__":
     create_tables()
-    symbol = input("Enter the stock symbol: ").strip().upper()
+    add_to_watchlist("AAPL")
+    add_to_watchlist("MSFT")
+    add_to_watchlist("AAPL")          # a second time: should be ignored
+    print(get_watchlist())            # expect ['AAPL', 'MSFT']
+
+    remove_from_watch_list("MSFT")
+    print(get_watchlist())            # expect ['AAPL']
+
     try:
-        prices = get_prices(symbol)
-        print(f"First Call: {len(prices)} prices.")
-        prices = get_prices(symbol)
-        print(f"Second Call: {len(prices)} prices.")
+        add_to_watchlist("NOTREAL")
     except InvalidSymbolError:
-        print(f"No stock data found for {symbol}")
+        print("NOTREAL rejected")
+    print(get_watchlist())            # still ['AAPL']
