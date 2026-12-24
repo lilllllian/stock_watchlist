@@ -7,7 +7,10 @@
 <body>
     <input id="symbol" placeholder="e.g. AAPL">
     <button id="show">Show chart</button>
+    <button id="add">Add to watchlist</button>
     <p id="message"></p>
+    <h3>Watchlist</h3>
+    <ul id="watchlist"></ul>
     <div id="chart" style="width: 900px; height: 500px"></div>
 
     <script>
@@ -41,6 +44,64 @@
             const chart = new google.visualization.LineChart(document.getElementById("chart"));
             chart.draw(data, {title: symbol.toUpperCase(), legend: "none"});
         }
+
+        function drawWatchlist(symbols) {
+            const list = document.getElementById("watchlist");
+            list.innerHTML = "";                        // clear the old list
+
+            for (const symbol of symbols) {
+                const item = document.createElement("li");
+
+                const name = document.createElement("span");
+                name.textContent = symbol;
+                name.style.cursor = "pointer";
+                name.addEventListener("click", () => {
+                    document.getElementById("symbol").value = symbol;   // put it in the box
+                    showChart();                                        // reuse your function
+                });
+
+                const remove = document.createElement("button");
+                remove.textContent = "Remove";
+                remove.addEventListener("click", () => removeSymbol(symbol));
+
+                item.append(name, " ", remove);
+                list.append(item);
+            }
+        }
+
+        async function loadWatchlist() {
+            const response = await fetch("/watchlist");
+            const result = await response.json();
+            drawWatchlist(result);
+        }
+
+        async function addSymbol() {
+            const symbol = document.getElementById("symbol").value.trim();
+            const message = document.getElementById("message");
+            message.textContent = "";
+            if (symbol === "") {
+                message.textContent = "Please enter a stock symbol";
+                return;
+            }
+
+            const response = await fetch("/watchlist/" + symbol, {method: "POST"});
+            const result = await response.json();
+
+            if (!response.ok) {
+                message.textContent = result.error;
+                return;
+            }
+            drawWatchlist(result);
+        }
+
+        async function removeSymbol(symbol) {
+            const response = await fetch("/watchlist/" + symbol, {method: "DELETE"});
+            const result = await response.json();
+            drawWatchlist(result);
+        }
+
+        loadWatchlist();
+        document.getElementById("add").addEventListener("click", addSymbol);
     </script>
 </body>
 </html>
