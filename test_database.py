@@ -87,3 +87,55 @@ def test_get_prices_invalid_symbol(monkeypatch):
     with pytest.raises(InvalidSymbolError):
         database.get_prices("ABC")
     assert database.get_saved_prices("ABC") == []
+    
+# 8. Test that an empty watchlist gives []
+def test_empty_watchlist():
+    result = database.get_watchlist()
+    assert result == []
+    
+# 9. Test that after adding one symbol, `get_watchlist()` equals a list with just that symbol
+def test_add_one_symbol_to_watchlist(monkeypatch):
+    def fake_get_price_history(symbol):
+        return [("2026-12-22", 254.31), ("2026-12-19", 252.80)]
+    monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
+    database.add_to_watchlist("AAPL")
+    assert database.get_watchlist() == ["AAPL"]
+    
+# 10. Test that no duplicates after adding the same symbol twice, and it appears only once
+def test_no_duplicates_in_watchlist(monkeypatch):
+    def fake_get_price_history(symbol):
+        return [("2026-12-22", 254.31), ("2026-12-19", 252.80)]
+    monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
+    database.add_to_watchlist("AAPL")
+    database.add_to_watchlist("AAPL")
+    assert database.get_watchlist() == ["AAPL"]
+
+# 11. Test that symbols in the watchlist are in alphabetical order
+def test_alphabetical_order_in_watchlist(monkeypatch):
+    def fake_get_price_history(symbol):
+        return [("2026-12-22", 254.31), ("2026-12-19", 252.80)]
+    monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
+    database.add_to_watchlist("MSFT")
+    database.add_to_watchlist("AAPL")
+    assert database.get_watchlist() == ["AAPL", "MSFT"]
+    
+# 12. Test that remove one symbol from watchlist after adding two
+def test_remove_from_watchlist(monkeypatch):
+    def fake_get_price_history(symbol):
+        return [("2026-12-22", 254.31), ("2026-12-19", 252.80)]
+    monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
+    database.add_to_watchlist("SPCX")
+    database.add_to_watchlist("AAPL")
+    database.remove_from_watch_list("AAPL")
+    assert database.get_watchlist() == ["SPCX"]
+    
+# 13. Test that adding an invalid symbol should raise an error and not be in the watchlist
+def test_invalid_symbol(monkeypatch):
+    def fake_get_price_history(symbol):
+        raise InvalidSymbolError(f"Invalid stock symbol: {symbol}")  # fake: just fails
+    monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
+    # test body start here
+    with pytest.raises(InvalidSymbolError):
+        database.add_to_watchlist("ABC")
+    assert database.get_watchlist() == []
+    
