@@ -1,5 +1,5 @@
 # Flask: the web framework. jsonify: turns Python lists/dicts into a JSON response
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 from database import create_tables, get_prices
 from stock_watchlist import InvalidSymbolError
 
@@ -23,6 +23,9 @@ def prices(symbol):
         # The API didn't know this symbol: send an error message with status 404 (not found)
         return jsonify({"error": "No matching results"}), 404
         
+@app.route("/")
+def index():
+    return render_template("index.html")
 
     
     

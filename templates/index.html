@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock Watchlist</title>
+    <script src="https://www.gstatic.com/charts/loader.js"></script>
+</head>
+<body>
+    <input id="symbol" placeholder="e.g. AAPL">
+    <button id="show">Show chart</button>
+    <p id="message"></p>
+    <div id="chart" style="width: 900px; height: 500px"></div>
+
+    <script>
+        google.charts.load("current", {packages: ["corechart"]});
+        google.charts.setOnLoadCallback(() => {
+            document.getElementById("show").addEventListener("click", showChart);
+        });
+        async function showChart() {
+            document.getElementById("chart").innerHTML = ""
+            const symbol = document.getElementById("symbol").value.trim();
+            const message = document.getElementById("message");
+            message.textContent = "";
+            if (symbol === "") {
+                message.textContent = "Please enter a stock symbol";
+                return;
+            }
+
+            const response = await fetch("/prices/" + symbol);
+            const prices = await response.json();
+
+            if (!response.ok) {
+                message.textContent = prices.error;
+                return;
+            }
+
+            const data = new google.visualization.DataTable();
+            data.addColumn("string", "Date");
+            data.addColumn("number", "Close");
+            data.addRows(prices.map(item => [item.date, item.close]));
+
+            const chart = new google.visualization.LineChart(document.getElementById("chart"));
+            chart.draw(data, {title: symbol.toUpperCase(), legend: "none"});
+        }
+    </script>
+</body>
+</html>
