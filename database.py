@@ -135,7 +135,7 @@ def get_watchlist():
     
     return [item[0] for item in rows]
     
-def remove_from_watch_list(symbol):
+def remove_from_watchlist(symbol):
     connection = sqlite3.connect(DATABASE)
     cursor = connection.cursor()
         
@@ -154,7 +154,7 @@ if __name__ == "__main__":
     add_to_watchlist("AAPL")          # a second time: should be ignored
     print(get_watchlist())            # expect ['AAPL', 'MSFT']
 
-    remove_from_watch_list("MSFT")
+    remove_from_watchlist("MSFT")
     print(get_watchlist())            # expect ['AAPL']
 
     try:

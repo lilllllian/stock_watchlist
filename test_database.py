@@ -126,7 +126,7 @@ def test_remove_from_watchlist(monkeypatch):
     monkeypatch.setattr(database, "get_price_history", fake_get_price_history)
     database.add_to_watchlist("SPCX")
     database.add_to_watchlist("AAPL")
-    database.remove_from_watch_list("AAPL")
+    database.remove_from_watchlist("AAPL")
     assert database.get_watchlist() == ["SPCX"]
     
 # 13. Test that adding an invalid symbol should raise an error and not be in the watchlist
