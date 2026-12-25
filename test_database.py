@@ -138,4 +138,30 @@ def test_invalid_symbol(monkeypatch):
     with pytest.raises(InvalidSymbolError):
         database.add_to_watchlist("ABC")
     assert database.get_watchlist() == []
+   
+# 14. A buy alert triggers when the price is below the target
+def test_buy_triggered_below_target():
+    assert database.is_triggered("buy", 200, 190)
+    
+# 15. A buy alert triggers when the price is at the target
+def test_buy_triggered_at_target():
+    assert database.is_triggered("buy", 200, 200)
+
+# 16. A buy alert doesn't trigger when the price is above the target
+def test_buy_not_triggered_above_target():
+    assert not database.is_triggered("buy", 200, 220)
+    
+# 17. A sell alert triggers when the price is above the target
+def test_sell_triggered_above_target():
+    assert database.is_triggered("sell", 200, 230)
+    
+# 18. A sell alert triggers when the price is at the target
+def test_sell_triggered_at_target():
+    assert database.is_triggered("sell", 200, 200)
+
+# 19. A sell alert doesn't trigger when the price is below the target
+def test_sell_not_triggered_below_target():
+    assert not database.is_triggered("sell", 200, 180)
+        
+    
     
