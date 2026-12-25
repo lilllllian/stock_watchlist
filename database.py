@@ -35,6 +35,16 @@ def create_tables():
             added_on TEXT NOT NULL
         )
     """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS alert (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol TEXT NOT NULL,
+            target_price REAL NOT NULL CHECK (target_price > 0),
+            direction TEXT NOT NULL CHECK (direction IN ('buy', 'sell')),
+            created_on TEXT NOT NULL
+        )
+    """)    
     
     # Commit the changes and close the connection
     connection.commit()
@@ -146,19 +156,53 @@ def remove_from_watchlist(symbol):
         
     connection.commit()
     connection.close()
+    
+def add_alert(symbol, target_price, direction):
+    get_prices(symbol)
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+    
+    cursor.execute("""
+        INSERT INTO alert(symbol, target_price, direction, created_on) 
+        VALUES (?, ?, ?, ?)          
+    """, (symbol, target_price, direction, str(date.today())))
+    
+    connection.commit()
+    connection.close()
+    
+def get_alerts():
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+    
+    cursor.execute("""
+        SELECT id, symbol, target_price, direction, created_on FROM alert
+        ORDER BY symbol, id
+    """)
+
+    rows = cursor.fetchall()
+    connection.close()
+    
+    return rows
+
+def remove_alert(alert_id):
+    connection = sqlite3.connect(DATABASE)
+    cursor = connection.cursor()
+    
+    cursor.execute("""
+        DELETE FROM alert
+        WHERE id = ?
+    """, (alert_id,))
+    
+    connection.commit()
+    connection.close()
+    
+def is_triggered(direction, target_price, price):
+    if direction == "buy":
+        return price <= target_price
+    else:
+        return price >= target_price
 
 if __name__ == "__main__":
-    create_tables()
-    add_to_watchlist("AAPL")
-    add_to_watchlist("MSFT")
-    add_to_watchlist("AAPL")          # a second time: should be ignored
-    print(get_watchlist())            # expect ['AAPL', 'MSFT']
-
-    remove_from_watchlist("MSFT")
-    print(get_watchlist())            # expect ['AAPL']
-
-    try:
-        add_to_watchlist("NOTREAL")
-    except InvalidSymbolError:
-        print("NOTREAL rejected")
-    print(get_watchlist())            # still ['AAPL']
+    create_tables()        
+    print(get_watchlist())           
+    print(get_alerts())            
