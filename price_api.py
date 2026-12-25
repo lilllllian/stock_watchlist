@@ -5,39 +5,54 @@ from dotenv import load_dotenv
 # load the environment variables from the .env file
 load_dotenv()
 # get the api key from the .env file
-key = os.getenv("TWELVE_DATA_API_KEY")
+api_key = os.getenv("TWELVE_DATA_API_KEY")
 
-url = "https://api.twelvedata.com/time_series"
+history_url = "https://api.twelvedata.com/time_series"
+price_url = "https://api.twelvedata.com/price"
 
 class InvalidSymbolError(ValueError):
     pass
 
-def get_price_history(s_symbol):
+def get_price_history(symbol):
     # define the parameters for the API request
     params = {
-        "symbol": s_symbol, 
+        "symbol": symbol, 
         "interval": "1day",
         "outputsize": 126, # number of data points to return
-        "apikey": key,
+        "apikey": api_key,
     }
 
-    # request.get(the address of the api, params=the parameters we want to send)
-    response = requests.get(url, params=params)
+    # requests.get(the address of the api, params=the parameters we want to send)
+    response = requests.get(history_url, params=params)
     data = response.json()
 
     # check if the response contains an error message
     
     if data.get("status") == "error":
-        raise InvalidSymbolError(f"Invalid stock symbol: {s_symbol}")
+        raise InvalidSymbolError(f"Invalid stock symbol: {symbol}")
     
     # check if the response contains the "values" key
     values = data.get("values", [])
     
-    # if there are no values, return an empty list
+    # turn each value into a (date, closing_price) tuple
     history = [
         (item["datetime"], float(item["close"])) for item in values
     ]
     return history
+
+def get_live_price(symbol):
+    params = {
+        "symbol": symbol,
+        "apikey": api_key,
+    }
+    
+    response = requests.get(price_url, params=params)
+    data = response.json() # data is {"price": "254.13"}
+    
+    if data.get("status") == "error":
+        raise InvalidSymbolError(f"Invalid stock symbol: {symbol}")
+    
+    return float(data["price"])
     
 if __name__ == "__main__":
     stock_symbol = input("Enter the stock symbol: ").strip().upper()

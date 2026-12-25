@@ -2,7 +2,7 @@ import sqlite3
 import pytest
 import database 
 from datetime import date
-from stock_watchlist import InvalidSymbolError
+from price_api import InvalidSymbolError
 
 
 @pytest.fixture(autouse=True)

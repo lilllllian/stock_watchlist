@@ -1,7 +1,7 @@
 # Flask: the web framework. jsonify: turns Python lists/dicts into a JSON response
 from flask import Flask, jsonify, render_template
 from database import create_tables, get_prices, get_watchlist, add_to_watchlist, remove_from_watchlist
-from stock_watchlist import InvalidSymbolError
+from price_api import InvalidSymbolError
 
 # Create the web app. __name__ tells Flask where this file is, so it can find folders like templates/ later
 app = Flask(__name__)

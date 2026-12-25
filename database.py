@@ -1,5 +1,5 @@
 import sqlite3
-from stock_watchlist import get_price_history, InvalidSymbolError
+from price_api import get_price_history, InvalidSymbolError
 from datetime import date
 
 DATABASE = "stocks.db"
