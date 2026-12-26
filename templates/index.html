@@ -2,22 +2,50 @@
 <html>
 <head>
     <title>Stock Watchlist</title>
+    <!-- Loads Google Charts, which draws the price chart -->
     <script src="https://www.gstatic.com/charts/loader.js"></script>
+    <style>
+        /* Any element with class="triggered" gets a yellow background and bold text */
+        .triggered{ background: #fff3b0; font-weight: bold; }
+    </style>
 </head>
 <body>
+    <!-- Symbol box and buttons for the chart and the watchlist -->
     <input id="symbol" placeholder="e.g. AAPL">
     <button id="show">Show chart</button>
     <button id="add">Add to watchlist</button>
+    <!-- JavaScript writes error messages here, e.g. "No matching results" -->
     <p id="message"></p>
+
     <h3>Watchlist</h3>
+    <!-- Empty list: drawWatchlist() fills it with one <li> per symbol -->
     <ul id="watchlist"></ul>
+
+    <h3>Price alerts</h3>
+    <input id="alert-symbol" placeholder="Symbol">
+    <!-- type="number": gives a box that only accepts numbers -->
+    <input id="alert-target" type="number" step="0.01" placeholder="Target price">
+    <!-- <select> : a dropdown. Its .value is the chosen option's value: "buy" or "sell" -->
+    <select id="alert-direction">
+        <option value="buy">Buy (alert at or below)</option>
+        <option value="sell">Sell (alert at or above)</option>
+    </select>
+    <button id="add-alert">Set price</button>
+    <p id="alert-message"></p>
+    <!-- Empty list: drawAlert() fills it with one <li> per alert -->
+    <ul id="alerts"></ul>
+
+    <!-- Empty box: Google Charts draws the chart inside it -->
     <div id="chart" style="width: 900px; height: 500px"></div>
 
     <script>
+        // Load the chart package; once it's ready, connect the "Show chart" button
         google.charts.load("current", {packages: ["corechart"]});
         google.charts.setOnLoadCallback(() => {
             document.getElementById("show").addEventListener("click", showChart);
         });
+
+        // Ask Flask for a symbol's prices and draw them as a line chart
         async function showChart() {
             document.getElementById("chart").innerHTML = ""
             const symbol = document.getElementById("symbol").value.trim();
@@ -31,11 +59,13 @@
             const response = await fetch("/prices/" + symbol);
             const prices = await response.json();
 
+            // Status 404: show Flask's error message instead of a chart
             if (!response.ok) {
                 message.textContent = prices.error;
                 return;
             }
 
+            // Turn [{date, close}, ...] into rows of [date, close] for Google Charts
             const data = new google.visualization.DataTable();
             data.addColumn("string", "Date");
             data.addColumn("number", "Close");
@@ -45,6 +75,7 @@
             chart.draw(data, {title: symbol.toUpperCase(), legend: "none"});
         }
 
+        // Rebuild the watchlist <ul> from a list of symbols, e.g. ["AAPL", "MSFT"]
         function drawWatchlist(symbols) {
             const list = document.getElementById("watchlist");
             list.innerHTML = "";                        // clear the old list
@@ -60,6 +91,7 @@
                     showChart();                                        // reuse your function
                 });
 
+                // A Remove button for this symbol
                 const remove = document.createElement("button");
                 remove.textContent = "Remove";
                 remove.addEventListener("click", () => removeSymbol(symbol));
@@ -69,12 +101,14 @@
             }
         }
 
+        // Ask Flask for the saved watchlist and draw it
         async function loadWatchlist() {
             const response = await fetch("/watchlist");
             const result = await response.json();
             drawWatchlist(result);
         }
 
+        // Add the typed symbol to the watchlist (POST), then redraw from the reply
         async function addSymbol() {
             const symbol = document.getElementById("symbol").value.trim();
             const message = document.getElementById("message");
@@ -87,6 +121,7 @@
             const response = await fetch("/watchlist/" + symbol, {method: "POST"});
             const result = await response.json();
 
+            // Status 404: unknown symbol, so show the error and keep the list as it is
             if (!response.ok) {
                 message.textContent = result.error;
                 return;
@@ -94,12 +129,100 @@
             drawWatchlist(result);
         }
 
+        // Remove one symbol (DELETE), then redraw from the reply
         async function removeSymbol(symbol) {
             const response = await fetch("/watchlist/" + symbol, {method: "DELETE"});
             const result = await response.json();
             drawWatchlist(result);
         }
 
+        // Rebuild the alerts <ul> from Flask's list of alerts
+        function drawAlert(alerts){
+            const list = document.getElementById("alerts");
+            list.innerHTML = "";    // clear the old list
+
+            // "item", not "alert": alert() is a built-in function that pops up a dialog
+            for (const item of alerts) {
+                const row = document.createElement("li");
+
+                // price is null when the live price couldn't be fetched
+                let priceText = "price unavailable";
+                if (item.price !== null){
+                    priceText = "now " + item.price.toFixed(2)   // toFixed(2): show 2 decimals
+                }
+                // Backticks with ${...} work like a Python f-string
+                row.textContent = `${item.symbol}: ${item.direction} at ${item.target_price} (${priceText}) `;
+
+                // Triggered alerts get the yellow "triggered" style from <style> above
+                if (item.triggered) {
+                    row.classList.add("triggered");
+                }
+
+                // A Remove button for this alert, by its id
+                const remove = document.createElement('button');
+                remove.textContent = "Remove";
+                remove.addEventListener("click", () => removeAlert(item.id));
+                row.append(remove);
+
+                list.append(row);
+            }
+        }
+
+        // Ask Flask for all alerts (with live prices and triggered) and draw them
+        async function loadAlerts() {
+            const response = await fetch("/alerts");
+            const result = await response.json();
+            drawAlert(result);
+        }
+
+        // Read the alert form, send it to Flask as JSON (POST), then reload the list
+        async function addAlert() {
+            const symbol = document.getElementById("alert-symbol").value.trim();
+            const target_price = document.getElementById("alert-target").value.trim();
+            const direction = document.getElementById("alert-direction").value.trim();
+            const message = document.getElementById("alert-message");
+            message.textContent = "";    // clear the old message
+            if (symbol === "") {
+                message.textContent = "Please enter a stock symbol";
+                return;
+            }
+
+            if (target_price === "") {
+                message.textContent = "Please enter a target price";
+                return;
+            }
+
+            // The three values go in the body as JSON, not in the URL.
+            // headers: tells Flask the body is JSON (like curl's -H)
+            // JSON.stringify: turns the object into JSON text (like curl's -d)
+            const response = await fetch("/alerts", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({symbol: symbol, target_price: target_price, direction: direction}),
+            });
+            const result = await response.json();
+
+            // Status 400 or 404: show Flask's error message, e.g. "No matching results"
+            if (!response.ok) {
+                message.textContent = result.error;
+                return;
+            }
+
+            // Flask only replies {"ok": true}, so ask for the fresh list
+            loadAlerts();
+        }
+
+        // Remove one alert by its id (DELETE), then reload the list
+        async function removeAlert(id) {
+            const response = await fetch("/alerts/" + id, {method: "DELETE"});
+            const result = await response.json();
+            loadAlerts();
+        }
+
+        // When the page opens: check and show the alerts, and connect the "Set price" button
+        loadAlerts();
+        document.getElementById("add-alert").addEventListener("click", addAlert);
+        // ...and show the saved watchlist, and connect the "Add to watchlist" button
         loadWatchlist();
         document.getElementById("add").addEventListener("click", addSymbol);
     </script>
