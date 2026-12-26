@@ -51,9 +51,15 @@ def alert():
     result = []
     for alert_id, symbol, target_price, direction, created_on in get_alerts():
         if symbol not in live_prices:
-            live_prices[symbol] = get_live_price(symbol)
+            try:
+                live_prices[symbol] = get_live_price(symbol)
+            except InvalidSymbolError:
+                live_prices[symbol] = None
         price = live_prices[symbol]
-        triggered = is_triggered(direction, target_price, price)
+        if price is None:
+            triggered = False
+        else:
+            triggered = is_triggered(direction, target_price, price)
         result.append({
             "id": alert_id, 
             "symbol": symbol, 
